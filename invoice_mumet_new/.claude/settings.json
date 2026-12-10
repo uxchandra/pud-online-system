@@ -1,0 +1,18 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(php -r ' *)",
+      "Bash(npx --version)",
+      "Bash(grep -i \"error\\\\|Terlalu banyak\\\\|throttle\\\\|Kredensial\" /tmp/login_resp.html | head -5; echo \"---\"; grep -i \"419\\\\|CSRF\\\\|token mismatch\" /tmp/login_resp.html | head -5)",
+      "Read(//tmp/**)",
+      "Bash(cat /tmp/cookies.txt)",
+      "Bash(npm init *)",
+      "Bash(npm install *)",
+      "Bash(npx playwright *)",
+      "Bash(node test_po_multiselect.js)",
+      "Bash(where pdftoppm *)",
+      "Bash(where gs *)",
+      "Bash(where magick *)"
+    ]
+  }
+}

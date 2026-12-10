@@ -1,0 +1,252 @@
+/* Penyesuaian kecil di atas Tabler untuk aplikasi Warehouse */
+
+.app-brand-text {
+  color: #fff;
+  font-weight: 700;
+  letter-spacing: .08em;
+  font-size: .95rem;
+}
+
+.navbar-vertical .navbar-brand-image {
+  height: 2.25rem;
+  width: auto;
+}
+
+.input-icon-addon .fas {
+  font-size: .8rem;
+}
+
+/* Teks panjang dipotong "..." (isi lengkap lewat atribut title) */
+.sel-potong {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Sidebar ringkas (hanya ikon) di layar lebar: tombol di header, status di html[data-sidebar="ringkas"].
+   Submenu & label tampil sebagai flyout position:fixed supaya tidak terpotong scroll sidebar;
+   posisi vertikalnya (--flyout-top) diisi JS saat kursor masuk ke item menu. */
+.app-flyout-judul {
+  display: none;
+}
+
+@media (min-width: 992px) {
+  .navbar-vertical.navbar-expand-lg {
+    transition: width .2s;
+  }
+
+  .navbar-vertical.navbar-expand-lg ~ .page-wrapper {
+    transition: margin-left .2s;
+  }
+
+  html[data-sidebar="ringkas"] .navbar-vertical.navbar-expand-lg {
+    width: 4.5rem;
+  }
+
+  html[data-sidebar="ringkas"] .navbar-vertical.navbar-expand-lg ~ .page-wrapper {
+    margin-left: 4.5rem;
+  }
+
+  html[data-sidebar="ringkas"] .navbar-vertical .navbar-brand {
+    justify-content: center;
+  }
+
+  html[data-sidebar="ringkas"] .navbar-vertical .navbar-brand-image {
+    max-width: 100%;
+    height: auto;
+    margin-right: 0 !important;
+  }
+
+  html[data-sidebar="ringkas"] .navbar-vertical .app-brand-text {
+    display: none;
+  }
+
+  /* Judul seksi jadi garis pemisah tipis */
+  html[data-sidebar="ringkas"] .navbar-vertical .app-nav-heading {
+    height: 0;
+    padding: 0;
+    margin: .5rem 1rem;
+    overflow: hidden;
+    border-top: 1px solid rgba(255, 255, 255, .12);
+  }
+
+  html[data-sidebar="ringkas"] .navbar-vertical .nav-link {
+    position: relative;
+    justify-content: center;
+  }
+
+  html[data-sidebar="ringkas"] .navbar-vertical .nav-link-icon {
+    margin-right: 0;
+  }
+
+  html[data-sidebar="ringkas"] .navbar-vertical .nav-link.dropdown-toggle:after {
+    display: none;
+  }
+
+  /* Badge notifikasi jadi titik kecil di pojok ikon */
+  html[data-sidebar="ringkas"] .navbar-vertical .nav-link > .badge {
+    position: absolute;
+    top: .25rem;
+    right: .75rem;
+    margin: 0 !important;
+  }
+
+  /* Label item tunggal & submenu grup: tersembunyi, muncul sebagai flyout saat hover */
+  html[data-sidebar="ringkas"] .navbar-vertical .nav-link-title,
+  html[data-sidebar="ringkas"] .navbar-vertical .dropdown-menu {
+    display: none !important;
+  }
+
+  html[data-sidebar="ringkas"] .navbar-vertical .nav-item:hover > .nav-link > .nav-link-title,
+  html[data-sidebar="ringkas"] .navbar-vertical .nav-item.dropdown:hover > .dropdown-menu {
+    position: fixed;
+    left: 4.5rem;
+    top: var(--flyout-top, 0);
+    z-index: 1031;
+    margin: 0;
+    background-color: var(--tblr-navbar-bg);
+    border-radius: 0 var(--tblr-border-radius) var(--tblr-border-radius) 0;
+    box-shadow: var(--tblr-shadow-dropdown, 0 .5rem 1rem rgba(0, 0, 0, .25));
+  }
+
+  html[data-sidebar="ringkas"] .navbar-vertical .nav-item:not(.dropdown):hover > .nav-link > .nav-link-title {
+    display: block !important;
+    padding: .5rem 1rem;
+    white-space: nowrap;
+    color: var(--tblr-navbar-active-color, #fff);
+  }
+
+  html[data-sidebar="ringkas"] .navbar-vertical .nav-item.dropdown:hover > .dropdown-menu {
+    display: block !important;
+    min-width: 13rem;
+    max-height: calc(100vh - var(--flyout-top, 0px));
+    padding: .25rem 0;
+    overflow-y: auto;
+  }
+
+  html[data-sidebar="ringkas"] .navbar-vertical .app-flyout-judul {
+    display: block;
+    padding: .5rem 1rem .25rem;
+    font-size: .7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    color: var(--tblr-gray-500);
+  }
+}
+
+.app-nav-heading {
+  padding: 1rem 1rem .25rem;
+  font-size: .7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: var(--tblr-gray-500);
+}
+
+/* Tabel data gudang: padat tapi tetap mudah dibaca */
+.table-app th {
+  white-space: nowrap;
+}
+
+.table-app td {
+  font-size: .875rem;
+}
+
+.table-app .col-angka {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tabel meredup saat Livewire memuat data */
+.table-memuat {
+  opacity: .5;
+  pointer-events: none;
+  transition: opacity .15s;
+}
+
+/* Detail (read-only) di modal */
+.detail-label {
+  font-size: .75rem;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: var(--tblr-secondary);
+  margin-bottom: .125rem;
+}
+
+.detail-nilai {
+  font-weight: 500;
+  margin-bottom: 1rem;
+  white-space: pre-line;
+}
+
+/* Kotak pencarian tabel: 240px di desktop, penuh di layar kecil */
+.app-cari {
+  width: 240px;
+  max-width: 100%;
+}
+
+@media (max-width: 575.98px) {
+  .app-cari {
+    width: 100%;
+  }
+}
+
+/* Modal ekstra lebar (detail permintaan, edit penerimaan) */
+@media (min-width: 992px) {
+  .modal-lebar {
+    max-width: min(1200px, 90vw);
+  }
+}
+
+/* Header kolom yang bisa diklik untuk mengurutkan */
+.table-app th.bisa-urut {
+  cursor: pointer;
+  user-select: none;
+}
+
+/* Select2 disamakan dengan form-select Tabler */
+.select2-container--default .select2-selection--single {
+  height: calc(1.4285714286em + 1rem + 2px);
+  border: var(--tblr-border-width) solid var(--tblr-border-color);
+  border-radius: var(--tblr-border-radius);
+}
+.select2-container--default .select2-selection--single .select2-selection__rendered {
+  line-height: calc(1.4285714286em + 1rem);
+  padding-left: .75rem;
+  color: var(--tblr-body-color);
+}
+.select2-container--default .select2-selection--single .select2-selection__arrow {
+  height: calc(1.4285714286em + 1rem);
+}
+.select2-dropdown {
+  border-color: var(--tblr-border-color);
+}
+.form-select-sm + .select2-container .select2-selection--single,
+.select2-kecil + .select2-container .select2-selection--single {
+  height: calc(1.4285714286em + .5rem + 2px);
+}
+.select2-kecil + .select2-container .select2-selection--single .select2-selection__rendered {
+  line-height: calc(1.4285714286em + .5rem);
+  font-size: .875rem;
+}
+.select2-kecil + .select2-container .select2-selection--single .select2-selection__arrow {
+  height: calc(1.4285714286em + .5rem);
+}
+
+/* Baris tabel dipilih (checkbox) */
+.table-app tr.baris-dipilih > td {
+  background-color: var(--tblr-primary-lt) !important;
+}
+
+/* Laporan Stok: warna baris per status (habis / minimum / sudah PB) */
+.table-app tr.stok-habis > td { background-color: rgba(var(--tblr-red-rgb), .12); }
+.table-app tr.stok-minimum > td { background-color: rgba(var(--tblr-yellow-rgb), .18); }
+.table-app tr.stok-order > td { background-color: rgba(var(--tblr-green-rgb), .12); }
+.table-app tr.stok-habis > td:first-child { box-shadow: inset 3px 0 0 var(--tblr-red); }
+.table-app tr.stok-minimum > td:first-child { box-shadow: inset 3px 0 0 var(--tblr-yellow); }
+.table-app tr.stok-order > td:first-child { box-shadow: inset 3px 0 0 var(--tblr-green); }
+
+/* Thumbnail gambar barang (klik untuk memperbesar) */
+.barang-thumb { width: 48px; height: 48px; object-fit: cover; cursor: zoom-in; }

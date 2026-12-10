@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(Get-ChildItem -Path \"c:\\\\laragon\\\\www\\\\step-stock\" -Force)",
+      "Bash(Select-Object Name, Mode)",
+      "PowerShell(php artisan migrate)"
+    ]
+  }
+}

@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test API Order Warehouse</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        textarea { width: 100%; height: 300px; }
+        button { padding: 10px 20px; }
+        pre { background: #f0f0f0; padding: 10px; }
+    </style>
+</head>
+<body>
+    <h1>Test API Order Dari Simfati</h1>
+    
+    <div>
+        <h3>Request JSON:</h3>
+        <textarea id="requestJson">{
+  "requester_name": "John Doe",
+  "department_id": 1,
+  "items": [
+    {
+      "barang_id": 1,
+      "quantity": 5,
+      "keterangan": "Untuk project A"
+    },
+    {
+      "barang_id": 2,
+      "quantity": 3,
+      "keterangan": "Backup item"
+    }
+  ],
+  "catatan": "Urgent - dibutuhkan asap",
+  "external_source": "simfati"
+}</textarea>
+    </div>
+    
+    <div>
+        <button onclick="sendRequest()">Send Request</button>
+        <button onclick="clearResults()">Clear</button>
+    </div>
+    
+    <div>
+        <h3>Response:</h3>
+        <pre id="response">Tunggu respon...</pre>
+    </div>
+
+    <script>
+        async function sendRequest() {
+            const url = 'http://localhost:8000/api/orders';
+            const payload = JSON.parse(document.getElementById('requestJson').value);
+            
+            try {
+                document.getElementById('response').textContent = 'Mengirim request...';
+                
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json'
+                    },
+                    body: JSON.stringify(payload)
+                });
+                
+                const data = await response.json();
+                
+                document.getElementById('response').textContent = 
+                    `Status: ${response.status}\n\n` +
+                    JSON.stringify(data, null, 2);
+                    
+            } catch (error) {
+                document.getElementById('response').textContent = 'Error: ' + error.message;
+            }
+        }
+        
+        function clearResults() {
+            document.getElementById('response').textContent = '';
+        }
+    </script>
+</body>
+</html>

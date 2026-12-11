@@ -1,9 +1,9 @@
 <form wire:submit="save">
     {{-- Info --}}
     <div class="mb-6 bg-indigo-50 border border-indigo-200 rounded-xl p-4 text-sm text-indigo-800">
-        <strong>Catatan:</strong> Pengaturan ini mengontrol menu apa saja yang tampil di sidebar/navbar untuk role
-        <strong class="capitalize">{{ $role->name }}</strong>.
-        Proteksi route tetap berjalan secara terpisah dan tidak terpengaruh oleh setting ini.
+        <strong>Catatan:</strong> Menu yang dicentang tampil di sidebar dan halamannya bisa dibuka oleh role
+        <strong class="capitalize">{{ $role->name }}</strong>; menu yang tidak dicentang tidak bisa dibuka (403).
+        Izin aksi di bawah menu mengatur apa yang boleh dilakukan di dalam menu tersebut. Role <strong>admin</strong> selalu punya semua akses.
     </div>
 
     <div class="space-y-6">
@@ -53,6 +53,26 @@
                                 {{ $checked ? 'Aktif' : 'Nonaktif' }}
                             </span>
                         </label>
+
+                        {{-- Izin aksi di dalam menu (hanya berlaku bila menunya aktif) --}}
+                        @if($permissions->has($menu->id))
+                            <div @class(['pl-[4.75rem] pr-6 pb-4 -mt-2 space-y-2', 'opacity-50' => ! $checked]) wire:key="menu-perm-{{ $menu->id }}">
+                                <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Izin aksi</p>
+                                @foreach($permissions[$menu->id] as $permission)
+                                    <label class="flex items-start gap-3 cursor-pointer" wire:key="perm-{{ $permission->id }}">
+                                        <input type="checkbox" wire:model.live="selectedPermissions" value="{{ $permission->id }}" @disabled(! $checked)
+                                               class="mt-0.5 w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 disabled:cursor-not-allowed">
+                                        <span class="text-sm">
+                                            <span class="font-medium text-slate-700">{{ $permission->name }}</span>
+                                            <span class="text-xs font-mono text-slate-400 ml-1">{{ $permission->key }}</span>
+                                            @if($permission->description)
+                                                <span class="block text-xs text-slate-500">{{ $permission->description }}</span>
+                                            @endif
+                                        </span>
+                                    </label>
+                                @endforeach
+                            </div>
+                        @endif
                     @endforeach
                 </div>
             </div>

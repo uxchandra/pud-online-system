@@ -106,6 +106,24 @@
                     </div>
 
                     <div class="p-6 overflow-y-auto grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {{-- Jenis akun: internal (role + department) atau supplier (perusahaan supplier, role otomatis Supplier) --}}
+                        <div class="md:col-span-2">
+                            <label class="block text-sm font-medium text-slate-700 mb-1">Jenis Akun <span class="text-red-500">*</span></label>
+                            <div class="grid grid-cols-2 gap-2">
+                                @foreach(['internal' => ['Internal', 'Karyawan: pilih role & department'], 'supplier' => ['Supplier', 'Akun portal supplier: pilih / tambah perusahaan']] as $key => [$judul, $ket])
+                                    <button type="button" wire:click="pilihJenisAkun('{{ $key }}')" wire:key="jenis-akun-{{ $key }}"
+                                            @class([
+                                                'text-left rounded-lg border px-3 py-2 transition',
+                                                'border-[#364e4c] bg-[#364e4c]/5 ring-1 ring-[#364e4c]' => $jenisAkun === $key,
+                                                'border-slate-300 hover:bg-slate-50' => $jenisAkun !== $key,
+                                            ])>
+                                        <span class="block text-sm font-semibold text-slate-900">{{ $judul }}</span>
+                                        <span class="block text-xs text-slate-500">{{ $ket }}</span>
+                                    </button>
+                                @endforeach
+                            </div>
+                        </div>
+
                         <div>
                             <label class="block text-sm font-medium text-slate-700 mb-1">Name <span class="text-red-500">*</span></label>
                             <input type="text" wire:model="form.name" x-init="$el.focus()" class="{{ $input('form.name') }}">
@@ -142,9 +160,10 @@
                             <input type="password" wire:model="form.password_confirmation" autocomplete="new-password" class="{{ $input('form.password_confirmation') }}">
                         </div>
 
+                        @unless($isSupplier)
                         <div>
                             <label class="block text-sm font-medium text-slate-700 mb-1">Role <span class="text-red-500">*</span></label>
-                            <select wire:model.live="form.role_id" class="{{ $input('form.role_id') }}">
+                            <select wire:model="form.role_id" class="{{ $input('form.role_id') }}">
                                 <option value="">-- Pilih Role --</option>
                                 @foreach($roles as $role)
                                     <option value="{{ $role->id }}">{{ ucfirst($role->name) }}</option>
@@ -152,13 +171,60 @@
                             </select>
                             @error('form.role_id') <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror
                         </div>
+                        @endunless
 
                         @if($isSupplier)
-                        <div>
-                            <label class="block text-sm font-medium text-slate-700 mb-1">Supplier <span class="text-red-500">*</span></label>
-                            <x-searchable-select wire:model="form.company_id" :options="$companyOptions" placeholder="-- Pilih Supplier --" :invalid="$errors->has('form.company_id')" />
-                            @error('form.company_id') <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror
+                        <div class="md:col-span-2">
+                            <div class="flex items-center justify-between mb-1">
+                                <label class="block text-sm font-medium text-slate-700">Supplier <span class="text-red-500">*</span></label>
+                                <div class="flex rounded-md border border-slate-200 p-0.5 text-xs font-medium">
+                                    <button type="button" wire:click="pilihModeSupplier(false)"
+                                            @class(['px-2 py-0.5 rounded', 'bg-[#364e4c] text-white' => ! $supplierBaru, 'text-slate-600 hover:bg-slate-50' => $supplierBaru])>Terdaftar</button>
+                                    <button type="button" wire:click="pilihModeSupplier(true)"
+                                            @class(['px-2 py-0.5 rounded', 'bg-[#364e4c] text-white' => $supplierBaru, 'text-slate-600 hover:bg-slate-50' => ! $supplierBaru])>+ Supplier baru</button>
+                                </div>
+                            </div>
+                            @if($supplierBaru)
+                                <input type="text" wire:model="supplierForm.name" placeholder="Nama perusahaan supplier, mis. PT Maju Jaya" class="{{ $input('supplierForm.name') }}">
+                                @error('supplierForm.name') <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror
+                            @else
+                                <x-searchable-select wire:model="form.company_id" :options="$companyOptions" placeholder="-- Pilih Supplier --" :invalid="$errors->has('form.company_id')" wire:key="pilih-supplier" />
+                                @error('form.company_id') <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror
+                                <p class="mt-1 text-xs text-slate-500">Belum ada di daftar? Pilih <span class="font-medium">+ Supplier baru</span>.</p>
+                            @endif
                         </div>
+
+                        {{-- Data perusahaan supplier baru; disimpan ke Companies bersamaan dengan akun user --}}
+                        @if($supplierBaru)
+                        <div class="md:col-span-2 rounded-lg border border-slate-200 bg-slate-50 p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <p class="md:col-span-2 text-xs text-slate-600">Supplier baru akan ditambahkan ke <span class="font-medium">Companies</span> dan dihubungkan ke akun ini. Data lain (alamat, deskripsi) bisa dilengkapi nanti di menu Companies.</p>
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1">Kategori</label>
+                                <select wire:model="supplierForm.supplier_category_id" class="{{ $input('supplierForm.supplier_category_id') }}">
+                                    <option value="">-- Tanpa Kategori --</option>
+                                    @foreach($supplierCategories as $category)
+                                        <option value="{{ $category->id }}">{{ $category->name }}</option>
+                                    @endforeach
+                                </select>
+                                @error('supplierForm.supplier_category_id') <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1">Email Perusahaan</label>
+                                <input type="email" wire:model="supplierForm.email" class="{{ $input('supplierForm.email') }}">
+                                @error('supplierForm.email') <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1">Telepon</label>
+                                <input type="text" wire:model="supplierForm.phone" class="{{ $input('supplierForm.phone') }}">
+                                @error('supplierForm.phone') <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1">NPWP</label>
+                                <input type="text" wire:model="supplierForm.npwp" class="{{ $input('supplierForm.npwp') }}">
+                                @error('supplierForm.npwp') <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror
+                            </div>
+                        </div>
+                        @endif
                         @else
                         <div>
                             <label class="block text-sm font-medium text-slate-700 mb-1">Department</label>

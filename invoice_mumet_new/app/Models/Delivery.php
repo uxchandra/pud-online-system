@@ -95,13 +95,8 @@ class Delivery extends Model
      */
     public static function nomorBaru(Carbon $tanggal): string
     {
-        $romawi = [null, 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'][$tanggal->month];
-        $tahun = $tanggal->format('y');
-
-        $terakhir = self::where('nomor_sj', 'like', "SJ/STEP/%/{$tahun}/%")->lockForUpdate()->pluck('nomor_sj')
-            ->map(fn ($n) => (int) last(explode('/', $n)))->max() ?? 0;
-
-        return "SJ/STEP/{$romawi}/{$tahun}/" . str_pad($terakhir + 1, 4, '0', STR_PAD_LEFT);
+        // Satu urutan dengan SJ PO General supaya nomor tidak pernah kembar
+        return GeneralDelivery::nomorBaru($tanggal);
     }
 
     /**

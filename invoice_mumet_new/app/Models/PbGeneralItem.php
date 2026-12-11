@@ -22,6 +22,12 @@ class PbGeneralItem extends Model
         return $this->belongsTo(PbGeneral::class, 'pb_general_id');
     }
 
+    /** Baris PO General yang memesan item PB ini. */
+    public function poItems(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(PurchaseOrderItem::class, 'pb_general_item_id');
+    }
+
     public function barang(): BelongsTo
     {
         return $this->belongsTo(Barang::class);

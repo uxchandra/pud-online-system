@@ -12,14 +12,17 @@
         <div class="flex flex-col sm:flex-row gap-2 sm:items-center">
             <x-per-page-select id="poPerPage" wire:model.live="perPage" />
             <x-search-input placeholder="Search PO / PB number / supplier..." />
+            @if($bolehBuat)
             <a href="{{ route('admin.purchase-orders.create') }}" wire:navigate class="bg-[#364e4c] hover:bg-[#2f4240] text-white px-4 py-2 rounded-md font-medium text-sm whitespace-nowrap text-center">
                 Create PO
             </a>
+            @endif
         </div>
     </div>
 
     {{-- Filter department & supplier --}}
     <div class="pb-3 flex flex-col sm:flex-row gap-2 sm:items-center shrink-0">
+        @if($departments->isNotEmpty())
         <select wire:model.live="filterDept" aria-label="Filter department" class="{{ $selectClass }} sm:w-56">
             <option value="">All departments</option>
             @foreach($departments as $d)
@@ -27,6 +30,7 @@
             @endforeach
             <option value="none">Without PB General</option>
         </select>
+        @endif
         <x-searchable-select wire:model.live="filterSupplier" class="sm:w-72"
                              :options="array_merge([['id' => '', 'label' => 'All suppliers']], $supplierFilter)"
                              placeholder="All suppliers" />
@@ -207,6 +211,7 @@
                                 </svg>
                             </x-icon-button>
 
+                            @if($bolehKelola)
                             @if($po->status === 'draft')
                                 <x-icon-button title="Release PO"
                                                x-on:click="konfirmasi({ title: @js('Release PO ' . $po->po_number . '?'), text: 'The PO will be visible to the supplier and can be invoiced.', icon: 'question', confirmText: 'Yes, Release' }).then(ok => ok && $wire.release({{ $po->id }}))">
@@ -247,6 +252,7 @@
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                                     </svg>
                                 </x-icon-button>
+                            @endif
                             @endif
                         </div>
                     </x-table.td>
@@ -299,6 +305,59 @@
                             </dd>
                         </div>
                     </dl>
+
+                    @if($detail->items->isNotEmpty())
+                        <div>
+                            <h4 class="text-sm font-bold text-slate-900 uppercase mb-3">Items</h4>
+                            <div class="overflow-x-auto border border-slate-200 rounded-lg">
+                                <table class="min-w-full text-sm">
+                                    <thead class="bg-slate-50 text-xs uppercase text-slate-500">
+                                        <tr>
+                                            <th class="px-3 py-2 text-left">Item</th>
+                                            <th class="px-3 py-2 text-left">Unit</th>
+                                            <th class="px-3 py-2 text-right">Qty PO</th>
+                                            <th class="px-3 py-2 text-right">In Transit</th>
+                                            <th class="px-3 py-2 text-right">Received</th>
+                                            <th class="px-3 py-2 text-right">Remaining</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-slate-100">
+                                        @foreach($detail->items as $item)
+                                            <tr wire:key="detail-item-{{ $item->id }}">
+                                                <td class="px-3 py-2">
+                                                    <div class="font-medium text-slate-900">{{ $item->nama_barang }}</div>
+                                                    @if($item->kode_barang)<div class="text-xs text-slate-500">{{ $item->kode_barang }}</div>@endif
+                                                </td>
+                                                <td class="px-3 py-2">{{ $item->satuan }}</td>
+                                                <td class="px-3 py-2 text-right tabular-nums">{{ rtrim(rtrim(number_format($item->qty, 2, ',', '.'), '0'), ',') }}</td>
+                                                <td class="px-3 py-2 text-right tabular-nums">{{ rtrim(rtrim(number_format($item->qtyDalamPengiriman(), 2, ',', '.'), '0'), ',') }}</td>
+                                                <td class="px-3 py-2 text-right tabular-nums text-emerald-700 font-semibold">{{ rtrim(rtrim(number_format($item->qtyDiterima(), 2, ',', '.'), '0'), ',') }}</td>
+                                                <td class="px-3 py-2 text-right tabular-nums">{{ rtrim(rtrim(number_format($item->sisaKirim(), 2, ',', '.'), '0'), ',') }}</td>
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    @endif
+
+                    @if($detail->generalDeliveries->isNotEmpty())
+                        <div>
+                            <h4 class="text-sm font-bold text-slate-900 uppercase mb-3">Delivery Notes</h4>
+                            @foreach($detail->generalDeliveries as $sj)
+                                <div class="border rounded-lg p-3 mb-2 flex justify-between items-center gap-4 text-sm" wire:key="detail-sj-{{ $sj->id }}">
+                                    <div>
+                                        <p class="font-semibold text-slate-900">{{ $sj->nomor_sj }}</p>
+                                        <p class="text-xs text-slate-500">Shipped {{ $sj->tanggal_kirim->format('d/m/Y') }}
+                                            @if($sj->tanggal_terima) &middot; confirmed {{ $sj->tanggal_terima->format('d/m/Y H:i') }} @endif</p>
+                                    </div>
+                                    <x-badge :variant="\App\Models\GeneralDelivery::STATUS_BADGE[$sj->status] ?? 'default'" dot>
+                                        {{ \App\Models\GeneralDelivery::STATUS_LABEL[$sj->status] ?? $sj->status }}
+                                    </x-badge>
+                                </div>
+                            @endforeach
+                        </div>
+                    @endif
 
                     @if($detail->notes)
                         <div class="bg-blue-50 border border-blue-200 rounded-lg p-4">
@@ -375,7 +434,38 @@
                         <x-searchable-select wire:model="pb_general_id" placeholder="-- No PB General --" :invalid="$errors->has('pb_general_id')"
                                              :options="array_merge([['id' => '', 'label' => '-- No PB General --']], $pbGeneralOptions)" />
                         @error('pb_general_id') <p class="mt-1 text-xs text-red-600">{{ $message }}</p> @enderror
+                        @if($editItems->isNotEmpty())
+                            <p class="mt-1 text-xs text-slate-500">Changing the PB replaces all items below with the new PB's items.</p>
+                        @endif
                     </div>
+
+                    @if($pb_general_id !== '')
+                        <div>
+                            <div class="flex items-center justify-between mb-1">
+                                <label class="block text-sm font-medium text-slate-700">Items <span class="font-normal text-slate-400">(set 0 to remove)</span></label>
+                                <button type="button" wire:click="ambilSisaPb" class="text-xs font-medium text-[#364e4c] hover:underline">+ Add remaining PB items</button>
+                            </div>
+                            <div class="border border-slate-200 rounded-lg divide-y divide-slate-100 max-h-64 overflow-y-auto">
+                                @forelse($editItems as $item)
+                                    @php $minimal = $item->qtyDalamPengiriman() + $item->qtyDiterima(); @endphp
+                                    <div class="px-3 py-2 flex items-center gap-3 text-sm" wire:key="edit-item-{{ $item->id }}">
+                                        <div class="flex-1 min-w-0">
+                                            <div class="font-medium text-slate-900 truncate">{{ $item->nama_barang }}</div>
+                                            <div class="text-xs text-slate-500">{{ $item->kode_barang ?: '-' }}@if($minimal > 0) &middot; shipped {{ $minimal + 0 }}@endif</div>
+                                            @error('itemQty.' . $item->id) <p class="text-xs text-red-600">{{ $message }}</p> @enderror
+                                        </div>
+                                        <input type="number" step="0.01" min="{{ $minimal }}" wire:model="itemQty.{{ $item->id }}"
+                                               class="w-24 border-gray-300 rounded-md shadow-sm text-sm py-1 text-right focus:border-[#364e4c] focus:ring-[#364e4c]">
+                                        <span class="w-12 text-xs text-slate-500">{{ $item->satuan }}</span>
+                                    </div>
+                                @empty
+                                    <p class="px-3 py-3 text-xs text-slate-500">No items yet. Save to copy items from the selected PB.</p>
+                                @endforelse
+                            </div>
+                            @error('itemQty') <p class="mt-1 text-xs text-red-600">{{ $message }}</p> @enderror
+                        </div>
+                    @endif
+
                     <div>
                         <label class="block text-sm font-medium text-slate-700 mb-1">Notes</label>
                         <textarea wire:model="notes" rows="2" class="w-full border-gray-300 rounded-lg shadow-sm text-sm focus:border-[#364e4c] focus:ring focus:ring-[#364e4c] focus:ring-opacity-20"></textarea>

@@ -33,13 +33,16 @@ Route::get('/dashboard', function () {
         return redirect()->route('reception.index');
     }
 
-    // Role custom — cek apakah punya akses ke menu admin
-    $hasAdminMenus = auth()->user()->role->menus()
-        ->where('key', 'like', 'admin_%')
-        ->exists();
-
-    if ($hasAdminMenus) {
+    // Role custom: buka Dashboard bila punya menunya, kalau tidak menu admin pertama yang dimiliki
+    $role = auth()->user()->role;
+    if ($role->hasMenuAccess('admin_dashboard')) {
         return redirect()->route('admin.dashboard');
+    }
+
+    $menuPertama = $role->menus()->where('key', 'like', 'admin_%')->whereNotNull('route_name')->get()
+        ->first(fn ($menu) => Route::has($menu->route_name));
+    if ($menuPertama) {
+        return redirect()->route($menuPertama->route_name);
     }
 
     // Tidak ada menu yang di-assign sama sekali
@@ -71,6 +74,16 @@ Route::middleware(['auth', 'role:supplier'])->group(function () {
         Route::get('/', 'index')->name('index');
         Route::get('/create/{po}', 'create')->name('create');
         Route::post('/create/{po}', 'store')->name('store');
+    });
+    // Surat jalan untuk PO General (dikonfirmasi department penerima di menu Penerimaan Barang)
+    Route::prefix('deliveries/general')->name('deliveries.general.')->controller(App\Http\Controllers\GeneralDeliveryController::class)->group(function () {
+        Route::get('/create/{po}', 'create')->name('create');
+        Route::post('/create/{po}', 'store')->name('store');
+        Route::get('/{generalDelivery}', 'show')->name('show');
+        Route::get('/{generalDelivery}/print', 'print')->name('print');
+        Route::post('/{generalDelivery}/cancel', 'cancel')->name('cancel');
+    });
+    Route::prefix('deliveries')->name('deliveries.')->controller(App\Http\Controllers\DeliveryController::class)->group(function () {
         Route::get('/{delivery}', 'show')->name('show');
         Route::get('/{delivery}/print', 'print')->name('print');
         Route::post('/{delivery}/cancel', 'cancel')->name('cancel');
@@ -87,19 +100,25 @@ Route::middleware(['auth', 'role:supplier'])->group(function () {
 
 // Admin Routes
 Route::middleware(['auth', 'admin.or.menu'])->prefix('admin')->name('admin.')->group(function () {
-    Route::get('/dashboard', [AdminDashboardController::class , 'index'])->name('dashboard');
-    Route::get('/permintaan-barang/warehouse', [App\Http\Controllers\Admin\PermintaanBarangController::class, 'warehouse'])->name('permintaan-barang.warehouse');
-    Route::get('/permintaan-barang/warehouse/{pb}', [App\Http\Controllers\Admin\PermintaanBarangController::class, 'warehouseShow'])->name('permintaan-barang.warehouse.show');
-    Route::prefix('permintaan-barang/general')->name('permintaan-barang.general')->controller(App\Http\Controllers\Admin\PermintaanBarangController::class)->group(function () {
-        Route::get('/', 'general');
-        Route::get('/create', 'generalCreate')->name('.create');
-        Route::get('/{pb}', 'generalShow')->name('.show');
-        Route::get('/{pb}/edit', 'generalEdit')->name('.edit');
+    // Setiap halaman dijaga per menu (middleware menu:<key>, admin selalu lolos); aksi di dalam menu dijaga izin (can:<permission>)
+    Route::get('/dashboard', [AdminDashboardController::class , 'index'])->name('dashboard')->middleware('menu:admin_dashboard');
+    Route::middleware('menu:admin_permintaan_warehouse')->group(function () {
+        Route::get('/permintaan-barang/warehouse', [App\Http\Controllers\Admin\PermintaanBarangController::class, 'warehouse'])->name('permintaan-barang.warehouse');
+        Route::get('/permintaan-barang/warehouse/{pb}', [App\Http\Controllers\Admin\PermintaanBarangController::class, 'warehouseShow'])->name('permintaan-barang.warehouse.show');
     });
-    Route::view('/kategori', 'admin.kategori')->name('kategori.index');
-    Route::view('/barang', 'admin.barang')->name('barang.index');
-    Route::view('/approval-flows', 'admin.approval-flows')->name('approval-flows.index');
-    Route::prefix('po-warehouse')->name('po-warehouse.')->controller(App\Http\Controllers\Admin\PoWarehouseController::class)->group(function () {
+    Route::prefix('permintaan-barang/general')->name('permintaan-barang.general')->controller(App\Http\Controllers\Admin\PermintaanBarangController::class)->group(function () {
+        Route::middleware('menu:admin_permintaan_general')->group(function () {
+            Route::get('/', 'general');
+            Route::get('/create', 'generalCreate')->name('.create');
+            Route::get('/{pb}/edit', 'generalEdit')->name('.edit');
+        });
+        // Tanpa cek menu: approver dari role lain membuka PB lewat tautan; hak lihat dicek PbGeneral::bisaDilihat
+        Route::get('/{pb}', 'generalShow')->name('.show');
+    });
+    Route::view('/kategori', 'admin.kategori')->name('kategori.index')->middleware('menu:admin_kategori');
+    Route::view('/barang', 'admin.barang')->name('barang.index')->middleware('menu:admin_barang');
+    Route::view('/approval-flows', 'admin.approval-flows')->name('approval-flows.index')->middleware('menu:admin_approval_flows');
+    Route::prefix('po-warehouse')->name('po-warehouse.')->middleware('menu:admin_po_warehouse')->controller(App\Http\Controllers\Admin\PoWarehouseController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::get('/select', 'select')->name('select');
         Route::get('/create', 'create')->name('create');
@@ -107,11 +126,19 @@ Route::middleware(['auth', 'admin.or.menu'])->prefix('admin')->name('admin.')->g
         Route::get('/{po}/signed', 'signed')->name('signed');
     });
     Route::prefix('delivery')->name('delivery.')->controller(App\Http\Controllers\Admin\DeliveryController::class)->group(function () {
-        Route::get('/outstanding', 'outstanding')->name('outstanding');
-        Route::get('/surat-jalan', 'index')->name('index');
-        Route::get('/surat-jalan/{delivery}/print', 'print')->name('print');
+        Route::get('/outstanding', 'outstanding')->name('outstanding')->middleware('menu:admin_delivery_outstanding');
+        Route::get('/surat-jalan', 'index')->name('index')->middleware('menu:admin_delivery_list');
+        Route::get('/surat-jalan/{delivery}/print', 'print')->name('print')->middleware('menu:admin_delivery_list,admin_delivery_outstanding');
+        Route::get('/surat-jalan/general/{generalDelivery}/print', 'printGeneral')->name('general.print')->middleware('menu:admin_delivery_list');
+        Route::get('/surat-jalan/general/{generalDelivery}/foto', 'fotoGeneral')->name('general.foto')->middleware('menu:admin_delivery_list');
     });
-    Route::prefix('invoices')->name('invoices.')->controller(App\Http\Controllers\Admin\InvoiceController::class)->group(function () {
+    // Penerimaan barang PO General oleh department (konfirmasi: izin penerimaan.confirm, dicek di komponen)
+    Route::prefix('penerimaan-barang')->name('penerimaan.')->middleware('menu:admin_penerimaan')->controller(App\Http\Controllers\Admin\PenerimaanBarangController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/{generalDelivery}/foto', 'foto')->name('foto');
+        Route::get('/{generalDelivery}/print', 'print')->name('print');
+    });
+    Route::prefix('invoices')->name('invoices.')->middleware('menu:admin_invoices')->controller(App\Http\Controllers\Admin\InvoiceController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::get('/payment-template', 'paymentTemplate')->name('payment-template');
         // Menu lama (Verifikasi & Pembayaran) digabung ke menu Invoice
@@ -119,36 +146,48 @@ Route::middleware(['auth', 'admin.or.menu'])->prefix('admin')->name('admin.')->g
         Route::redirect('/payment', '/admin/invoices')->name('payment');
         Route::get('/{invoice}/payment-proof', 'paymentProof')->name('payment-proof');
     });
-    Route::get('/tickets', [AdminDashboardController::class , 'tickets'])->name('tickets.index');
-    Route::get('/tickets/{ticket}', [AdminDashboardController::class , 'show'])->name('tickets.show');
-    Route::get('/laporan', [App\Http\Controllers\Admin\LaporanController::class , 'index'])->name('laporan.index');
-    Route::get('/laporan/export', [App\Http\Controllers\Admin\LaporanController::class , 'export'])->name('laporan.export');
-    Route::get('/laporan/file/{invoice}/{type}', [App\Http\Controllers\Admin\LaporanController::class , 'file'])
-        ->where('type', 'invoice|faktur')->name('laporan.file');
-    Route::get('/admin/dashboard/export', [AdminDashboardController::class , 'export'])
-        ->name('dashboard.export');
-    Route::get('/purchase-orders', [PurchaseOrderController::class , 'index'])->name('purchase-orders.index');
-    // Simpan / edit / close / hapus PO lewat komponen Livewire (PurchaseOrderCreate & PurchaseOrderList)
-    Route::get('/purchase-orders/create', [PurchaseOrderController::class , 'create'])->name('purchase-orders.create');
-    Route::get('/purchase-orders/{purchaseOrder}',[PurchaseOrderController::class , 'show'])->name('purchase-orders.show');
+    Route::middleware('menu:admin_tickets')->group(function () {
+        Route::get('/tickets', [AdminDashboardController::class , 'tickets'])->name('tickets.index');
+        Route::get('/tickets/{ticket}', [AdminDashboardController::class , 'show'])->name('tickets.show');
+        Route::get('/admin/dashboard/export', [AdminDashboardController::class , 'export'])->name('dashboard.export');
+    });
+    Route::middleware('menu:admin_laporan')->group(function () {
+        Route::get('/laporan', [App\Http\Controllers\Admin\LaporanController::class , 'index'])->name('laporan.index');
+        Route::get('/laporan/export', [App\Http\Controllers\Admin\LaporanController::class , 'export'])->name('laporan.export');
+        Route::get('/laporan/file/{invoice}/{type}', [App\Http\Controllers\Admin\LaporanController::class , 'file'])
+            ->where('type', 'invoice|faktur')->name('laporan.file');
+    });
+    Route::middleware('menu:admin_laporan_department')->group(function () {
+        Route::view('/laporan/department', 'admin.laporan.department')->name('laporan.department');
+        Route::get('/laporan/department/export', [App\Http\Controllers\Admin\LaporanDepartmentController::class, 'export'])->name('laporan.department.export');
+    });
+    Route::middleware('menu:admin_po_list')->group(function () {
+        Route::get('/purchase-orders', [PurchaseOrderController::class , 'index'])->name('purchase-orders.index');
+        // Simpan / edit / close / hapus PO lewat komponen Livewire (PurchaseOrderCreate & PurchaseOrderList)
+        Route::get('/purchase-orders/create', [PurchaseOrderController::class , 'create'])->name('purchase-orders.create')->middleware('can:po.create');
+        Route::get('/purchase-orders/{purchaseOrder}',[PurchaseOrderController::class , 'show'])->name('purchase-orders.show');
+    });
 
     // Guest Registration Management
-    Route::get('/guests', [App\Http\Controllers\Admin\GuestRegistrationController::class , 'index'])->name('guests.index');
-    // Simpan & hapus tamu lewat komponen Livewire (GuestEdit & GuestList)
-    Route::get('/guests/{guestRegistration}/edit', [App\Http\Controllers\Admin\GuestRegistrationController::class , 'edit'])->name('guests.edit');
-
-    // Menu Permission Management
-    Route::get('/roles/{role}/permissions', [App\Http\Controllers\Admin\MenuPermissionController::class, 'index'])->name('roles.permissions');
+    Route::middleware('menu:admin_guests')->group(function () {
+        Route::get('/guests', [App\Http\Controllers\Admin\GuestRegistrationController::class , 'index'])->name('guests.index');
+        // Simpan & hapus tamu lewat komponen Livewire (GuestEdit & GuestList)
+        Route::get('/guests/{guestRegistration}/edit', [App\Http\Controllers\Admin\GuestRegistrationController::class , 'edit'])->name('guests.edit');
+    });
 
     // User Management
     // Tambah / edit / hapus user lewat komponen Livewire App\Livewire\Admin\UserList
-    Route::get('users', [App\Http\Controllers\Admin\UsersController::class, 'index'])->name('users.index');
+    Route::get('users', [App\Http\Controllers\Admin\UsersController::class, 'index'])->name('users.index')->middleware('menu:admin_users');
     // Karyawan, Departments & Roles: simpan/hapus lewat komponen Livewire (App\Livewire\Admin\*List & *Form)
-    Route::resource('karyawan', App\Http\Controllers\Admin\KaryawanController::class)->only(['index', 'create', 'edit']);
-    Route::resource('departments', App\Http\Controllers\Admin\DepartmentsController::class)->only(['index', 'create', 'edit']);
-    Route::resource('roles', App\Http\Controllers\Admin\RolesController::class)->only(['index', 'create', 'edit']);
+    Route::resource('karyawan', App\Http\Controllers\Admin\KaryawanController::class)->only(['index', 'create', 'edit'])->middleware('menu:admin_karyawan');
+    Route::resource('departments', App\Http\Controllers\Admin\DepartmentsController::class)->only(['index', 'create', 'edit'])->middleware('menu:admin_departments');
+    Route::middleware('menu:admin_roles')->group(function () {
+        Route::resource('roles', App\Http\Controllers\Admin\RolesController::class)->only(['index', 'create', 'edit']);
+        // Menu & izin aksi per role
+        Route::get('/roles/{role}/permissions', [App\Http\Controllers\Admin\MenuPermissionController::class, 'index'])->name('roles.permissions');
+    });
     // Supplier & kategori supplier: semua aksi lewat komponen Livewire App\Livewire\Admin\SupplierList
-    Route::get('companies', [App\Http\Controllers\Admin\CompanyController::class, 'index'])->name('companies.index');
+    Route::get('companies', [App\Http\Controllers\Admin\CompanyController::class, 'index'])->name('companies.index')->middleware('menu:admin_companies');
 });
 
 // Security Routes

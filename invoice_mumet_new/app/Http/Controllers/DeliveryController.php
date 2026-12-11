@@ -3,8 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\Delivery;
+use App\Models\GeneralDelivery;
 use App\Models\PoWarehouse;
 use App\Models\PoWarehouseItem;
+use App\Models\PurchaseOrder;
+use App\Models\PurchaseOrderItem;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -32,7 +35,24 @@ class DeliveryController extends Controller
             ->get()
             ->filter(fn (PoWarehouse $po) => $po->items->sum(fn (PoWarehouseItem $item) => $item->sisaKirim()) > 0);
 
-        return view('deliveries.index', compact('deliveries', 'poTerbuka'));
+        // PO General (dari PB department) yang masih punya sisa kirim
+        $poGeneralTerbuka = PurchaseOrder::general()
+            ->with('items.deliveryItems.delivery', 'pbGeneral.department:id,name')
+            ->where('supplier_id', auth()->id())
+            ->whereIn('status', PurchaseOrder::STATUS_BISA_DITAGIH)
+            ->whereNotNull('pb_general_id')
+            ->has('items')
+            ->orderBy('po_date')
+            ->get()
+            ->filter(fn (PurchaseOrder $po) => $po->items->sum(fn (PurchaseOrderItem $item) => $item->sisaKirim()) > 0);
+
+        $suratJalanGeneral = GeneralDelivery::with('purchaseOrder:id,po_number,pb_general_id', 'purchaseOrder.pbGeneral.department:id,name')
+            ->withSum('items', 'qty_kirim')
+            ->where('supplier_id', auth()->id())
+            ->orderByDesc('id')
+            ->paginate($this->perPage($request), ['*'], 'sj_general');
+
+        return view('deliveries.index', compact('deliveries', 'poTerbuka', 'poGeneralTerbuka', 'suratJalanGeneral'));
     }
 
     public function create(PoWarehouse $po)

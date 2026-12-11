@@ -16,6 +16,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'role'          => \App\Http\Middleware\RoleMiddleware::class,
             'admin.or.menu' => \App\Http\Middleware\AdminOrMenuPermission::class,
+            'menu'          => \App\Http\Middleware\EnsureMenuAccess::class,
             'sync.token'    => \App\Http\Middleware\VerifySyncToken::class,
         ]);
     })

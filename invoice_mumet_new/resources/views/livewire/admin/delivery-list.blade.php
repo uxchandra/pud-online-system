@@ -5,14 +5,37 @@
         <div class="flex flex-col sm:flex-row gap-2 sm:items-center">
             <select wire:model.live="status" class="border-gray-300 rounded-md shadow-sm text-sm focus:border-[#364e4c] focus:ring focus:ring-[#364e4c] focus:ring-opacity-20">
                 <option value="">All statuses</option>
-                @foreach(\App\Models\Delivery::STATUS_LABEL as $value => $label)
+                @foreach($general ? \App\Models\GeneralDelivery::STATUS_LABEL : \App\Models\Delivery::STATUS_LABEL as $value => $label)
                     <option value="{{ $value }}">{{ $label }}</option>
                 @endforeach
             </select>
             <x-per-page-select id="deliveryPerPage" wire:model.live="perPage" />
-            <x-search-input placeholder="Search SJ / PO number / supplier..." />
+            <x-search-input placeholder="{{ $general ? 'Search SJ / PO / department / supplier...' : 'Search SJ / PO number / supplier...' }}" />
         </div>
     </div>
+
+    {{-- Jenis SJ: PO Warehouse (scan gudang) / PO General (konfirmasi department) --}}
+    <div class="mb-3 border-b border-slate-200 shrink-0">
+        <nav class="flex gap-1 -mb-px">
+            @foreach(['warehouse' => 'PO Warehouse', 'general' => 'PO General'] as $key => $label)
+                <button type="button" wire:click="pilihJenis('{{ $key }}')" wire:key="jenis-{{ $key }}"
+                        @class([
+                            'px-4 py-2 text-sm font-medium border-b-2 whitespace-nowrap transition',
+                            'border-[#364e4c] text-[#364e4c]' => $jenis === $key,
+                            'border-transparent text-slate-500 hover:text-slate-700' => $jenis !== $key,
+                        ])>
+                    {{ $label }}
+                    @if($menunggu[$key] > 0)
+                        <span class="ml-1 inline-flex items-center justify-center min-w-5 h-5 px-1.5 rounded-full bg-amber-100 text-amber-800 text-xs font-semibold" title="Belum diterima / dikonfirmasi">{{ $menunggu[$key] }}</span>
+                    @endif
+                </button>
+            @endforeach
+        </nav>
+    </div>
+
+    @if($general)
+        @include('livewire.admin.partials.delivery-list-general')
+    @else
 
     <div wire:loading.class="opacity-60 pointer-events-none" wire:target="search,status,perPage,gotoPage,nextPage,previousPage" class="transition-opacity">
         <x-table>
@@ -127,5 +150,6 @@
                 </div>
             </div>
         </div>
+    @endif
     @endif
 </div>

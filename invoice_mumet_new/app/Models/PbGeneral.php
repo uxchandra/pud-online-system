@@ -60,6 +60,11 @@ class PbGeneral extends Model
         'approved_at'  => 'datetime',
     ];
 
+    public function purchaseOrders(): HasMany
+    {
+        return $this->hasMany(PurchaseOrder::class, 'pb_general_id');
+    }
+
     public function department(): BelongsTo
     {
         return $this->belongsTo(Department::class);
@@ -82,10 +87,10 @@ class PbGeneral extends Model
 
     /* ---------- Hak akses ---------- */
 
-    // Admin & PUD melihat PB semua department
+    // Melihat PB semua department: izin pb_general.view_all (diatur per role; default admin & PUD)
     public static function lihatSemua(User $user): bool
     {
-        return in_array($user->role?->name, ['admin', 'PUD'], true);
+        return $user->can('pb_general.view_all');
     }
 
     /**

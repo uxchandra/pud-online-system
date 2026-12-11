@@ -34,6 +34,12 @@ class AdminDashboard extends Component
     /** Periode analisis spending */
     public string $periode = 'ytd';
 
+    public function mount(): void
+    {
+        // Dashboard seluruh procurement; user department memakai DepartmentDashboard
+        abort_unless(auth()->user()->can('dashboard.overview'), 403);
+    }
+
     public function updatedPeriode(): void
     {
         if (! array_key_exists($this->periode, self::PERIODE)) {

@@ -24,6 +24,8 @@ class PurchaseOrderController extends Controller
 
     public function show(PurchaseOrder $purchaseOrder)
     {
+        // User department hanya boleh membuka PO dari PB department-nya
+        abort_unless(PurchaseOrder::terlihatOleh(auth()->user())->whereKey($purchaseOrder->id)->exists(), 404);
         $purchaseOrder->load('supplier.company', 'invoices.ticket');
         return view('admin.po-show', compact('purchaseOrder'));
     }

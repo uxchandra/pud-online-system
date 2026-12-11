@@ -112,7 +112,7 @@
         <div class="title-section">
             <div class="title">DELIVERY NOTE</div>
             <div class="doc-number">
-                Delivery Note No.: {{ $delivery->nomor_sj }} &nbsp; PO No.: {{ $delivery->po->nomor_po }}
+                Delivery Note No.: {{ $delivery->nomor_sj }} &nbsp; PO No.: {{ $nomorPo ?? $delivery->po->nomor_po }}
             </div>
         </div>
 
@@ -140,7 +140,7 @@
                         <td class="text-left">{{ $item->nama_barang }}</td>
                         <td>{{ $item->kode_barang }}</td>
                         <td>{{ $item->satuan }}</td>
-                        <td>{{ number_format($item->qty_kirim) }}</td>
+                        <td>{{ number_format($item->qty_kirim, fmod((float) $item->qty_kirim, 1) ? 2 : 0) }}</td>
                     </tr>
                 @endforeach
                 @for($i = $delivery->items->count(); $i < 7; $i++)
@@ -154,7 +154,7 @@
                 @endfor
                 <tr class="total-row">
                     <td colspan="4">TOTAL</td>
-                    <td>{{ number_format($delivery->items->sum('qty_kirim')) }}</td>
+                    <td>{{ number_format($delivery->items->sum('qty_kirim'), fmod((float) $delivery->items->sum('qty_kirim'), 1) ? 2 : 0) }}</td>
                 </tr>
             </tbody>
         </table>

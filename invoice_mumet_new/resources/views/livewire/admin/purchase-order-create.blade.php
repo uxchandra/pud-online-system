@@ -37,7 +37,7 @@
                                 <input type="date" wire:model="groups.{{ $g }}.pos.{{ $r }}.po_date"
                                        @class([$inputClass, 'border-red-500' => $errors->has("groups.$g.pos.$r.po_date"), 'border-gray-300' => ! $errors->has("groups.$g.pos.$r.po_date")])>
                                 <x-searchable-select wire:model="groups.{{ $g }}.pos.{{ $r }}.pb_general_id" :options="$pbGeneralOptions"
-                                                     placeholder="-- Pilih PB General (opsional) --" :invalid="$errors->has('groups.'.$g.'.pos.'.$r.'.pb_general_id')" />
+                                                     placeholder="-- Pilih PB General --" :invalid="$errors->has('groups.'.$g.'.pos.'.$r.'.pb_general_id')" />
                                 @if(count($group['pos']) > 1)
                                     <button type="button" wire:click="removeRow({{ $g }}, {{ $r }})" title="Hapus baris" class="text-red-500 hover:text-red-700 p-2">
                                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">

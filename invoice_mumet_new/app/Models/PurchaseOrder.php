@@ -41,6 +41,55 @@ class PurchaseOrder extends Model
         return $this->belongsToMany(Invoice::class);
     }
 
+    /** Barang PO General (disalin dari PB General). */
+    public function items()
+    {
+        return $this->hasMany(PurchaseOrderItem::class);
+    }
+
+    /** Surat jalan PO General dari supplier. */
+    public function generalDeliveries()
+    {
+        return $this->hasMany(GeneralDelivery::class);
+    }
+
+    /**
+     * PO General yang boleh dilihat user: semua (izin po.view_all) atau hanya PO dari PB department user.
+     */
+    public function scopeTerlihatOleh($query, User $user)
+    {
+        if ($user->can('po.view_all')) {
+            return $query;
+        }
+
+        return $query->whereHas('pbGeneral', fn ($pb) => $pb->where('department_id', $user->department_id ?? 0));
+    }
+
+    /**
+     * Salin barang PB yang belum dibuatkan PO ke PO ini. Mengembalikan jumlah baris yang disalin.
+     * Dipanggil di dalam transaksi.
+     */
+    public function salinItemDariPb(PbGeneral $pb): int
+    {
+        $jumlah = 0;
+        foreach ($pb->items()->orderBy('line_no')->get() as $pbItem) {
+            $sisa = PurchaseOrderItem::sisaPb($pbItem, $this->id);
+            if ($sisa <= 0) {
+                continue;
+            }
+            $this->items()->create([
+                'pb_general_item_id' => $pbItem->id,
+                'kode_barang'        => $pbItem->kode_barang,
+                'nama_barang'        => $pbItem->nama_barang,
+                'satuan'             => $pbItem->satuan,
+                'qty'                => $sisa,
+            ]);
+            $jumlah++;
+        }
+
+        return $jumlah;
+    }
+
     /** PB General asal PO general; department PO ikut PB ini. */
     public function pbGeneral()
     {

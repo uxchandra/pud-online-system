@@ -131,6 +131,7 @@ class TicketList extends Component
         $search = trim($this->search);
 
         $tickets = Ticket::with(['company', 'invoices'])
+            ->sudahDisubmit()
             ->when($this->status !== '', fn ($query) => $query->where('status', $this->status))
             ->when($this->deliveryDate !== '', fn ($query) => $query->whereDate('planned_delivery_date', $this->deliveryDate))
             ->when($search !== '', function ($query) use ($search) {

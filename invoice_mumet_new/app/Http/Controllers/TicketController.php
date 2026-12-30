@@ -14,6 +14,8 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 use Maatwebsite\Excel\Facades\Excel;
 
 class TicketController extends Controller
@@ -37,6 +39,7 @@ class TicketController extends Controller
             ->paginate(20);
 
         $ticketCounts = Ticket::where('user_id', auth()->id())
+            ->sudahDisubmit()
             ->selectRaw("count(*) as total, sum(status = 'submitted') as submitted, sum(status = 'received') as received")
             ->first();
 
@@ -178,6 +181,13 @@ class TicketController extends Controller
      */
     public function store(Request $request)
     {
+        if ($request->boolean('save_draft')) {
+            $this->simpanDraft($request);
+
+            return redirect()->route('tickets.index')
+                ->with('swal_success', 'Draft tersimpan. Klik Edit di daftar tiket untuk meneruskan pengisian.');
+        }
+
         $data = $request->validate($this->ticketRules());
 
         $storedFiles = [];
@@ -215,6 +225,160 @@ class TicketController extends Controller
             \Log::error('Ticket store error: ' . $e->getMessage());
             return redirect()->route('tickets.create')
                 ->with('error', 'Terjadi kesalahan: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Simpan isian form apa adanya (boleh belum lengkap) ke tiket draft, baru atau yang sudah ada.
+     * Belum membuat invoice, jadi status PO & surat jalan tidak berubah.
+     */
+    private function simpanDraft(Request $request, ?Ticket $ticket = null): Ticket
+    {
+        $data = $request->validate($this->draftRules());
+
+        // Urutan hasil validasi mengikuti field yang terisi, jadi kembalikan ke urutan kartu di form
+        $poInvoices = $data['po_invoices'] ?? [];
+        ksort($poInvoices);
+
+        $fileLama = $ticket?->fileDraft() ?? [];
+        $this->pastikanFileMilikTiket($poInvoices, $fileLama);
+
+        $fileBaru = [];
+
+        try {
+            $ticket = DB::transaction(function () use ($request, $ticket, $data, $poInvoices, &$fileBaru) {
+                if ($ticket) {
+                    $ticket = Ticket::lockForUpdate()->findOrFail($ticket->id);
+                    abort_unless($ticket->isDraft(), 409, 'Tiket ini sudah disubmit.');
+                } else {
+                    $ticket = new Ticket([
+                        'user_id' => auth()->id(),
+                        'company_id' => auth()->user()->company_id,
+                        'status' => Ticket::STATUS_DRAFT,
+                    ]);
+                }
+
+                $ticket->fill([
+                    'planned_delivery_date' => $data['delivery_date'] ?? null,
+                    'planned_arrival_time' => $data['delivery_time'] ?? null,
+                    'has_invoice' => $data['has_invoice'] ?? false,
+                    'has_faktur_pajak' => $data['has_faktur_pajak'] ?? false,
+                    'has_surat_jalan' => $data['has_surat_jalan'] ?? false,
+                    'has_po' => $data['has_po'] ?? false,
+                    'document_notes' => $data['document_notes'] ?? null,
+                ])->save();
+
+                $rows = [];
+                foreach ($poInvoices as $i => $row) {
+                    foreach ([
+                        'invoice_file' => ['existing_invoice_file', 'invoices'],
+                        'faktur_pajak_file' => ['existing_faktur_file', 'faktur-pajak'],
+                    ] as $input => [$key, $folder]) {
+                        if ($file = $request->file("po_invoices.$i.$input")) {
+                            $row[$key] = $fileBaru[] = $file->store("{$folder}/{$ticket->ticket_number}", 'public');
+                        }
+                        unset($row[$input]);
+                    }
+
+                    // Kartu yang masih kosong tidak ikut disimpan
+                    if (array_filter($row, fn ($nilai) => filled($nilai))) {
+                        $rows[] = $row;
+                    }
+                }
+
+                $ticket->update(['draft_invoices' => $rows]);
+
+                return $ticket;
+            });
+        } catch (\Throwable $e) {
+            Storage::disk('public')->delete($fileBaru);
+            throw $e;
+        }
+
+        // File yang diganti atau kartunya dihapus
+        Storage::disk('public')->delete(array_values(array_diff($fileLama, $ticket->fileDraft())));
+
+        return $ticket;
+    }
+
+    /**
+     * Submit tiket draft. Isian terakhir disimpan dulu ke draft, jadi kalau ada yang belum lengkap
+     * supplier kembali ke form tanpa kehilangan data maupun file yang sudah diupload.
+     */
+    private function submitDraft(Request $request, Ticket $ticket)
+    {
+        $ticket = $this->simpanDraft($request, $ticket);
+
+        $validator = Validator::make([
+            'delivery_date' => $ticket->planned_delivery_date?->format('Y-m-d'),
+            'delivery_time' => $ticket->planned_arrival_time ? substr($ticket->planned_arrival_time, 0, 5) : null,
+            'po_invoices' => $ticket->draft_invoices,
+        ], array_merge($this->ticketRules(true), [
+            'po_invoices.*.existing_invoice_file' => 'required|string',
+            'po_invoices.*.existing_faktur_file' => 'required|string',
+        ]), [
+            'required' => ':attribute wajib diisi.',
+        ], [
+            'delivery_date' => 'Tanggal kirim',
+            'delivery_time' => 'Waktu kirim',
+            'po_invoices' => 'Invoice PO',
+            'po_invoices.*.purchase_order_ids' => 'Purchase Order di Invoice PO #:position',
+            'po_invoices.*.invoice_number' => 'Nomor invoice di Invoice PO #:position',
+            'po_invoices.*.invoice_date' => 'Tanggal invoice di Invoice PO #:position',
+            'po_invoices.*.existing_invoice_file' => 'File invoice di Invoice PO #:position',
+            'po_invoices.*.tax_invoice_number' => 'No. faktur pajak di Invoice PO #:position',
+            'po_invoices.*.faktur_pajak_date' => 'Tanggal faktur pajak di Invoice PO #:position',
+            'po_invoices.*.existing_faktur_file' => 'File faktur pajak di Invoice PO #:position',
+            'po_invoices.*.amount' => 'Amount di Invoice PO #:position',
+            'po_invoices.*.dpp' => 'PPn di Invoice PO #:position',
+            'po_invoices.*.pph' => 'PPh di Invoice PO #:position',
+        ]);
+
+        if ($validator->fails()) {
+            return redirect()->route('tickets.edit', $ticket)->withErrors($validator);
+        }
+
+        try {
+            DB::transaction(function () use ($ticket) {
+                // Kunci tiket supaya klik submit dua kali tidak membuat invoice ganda
+                $ticket = Ticket::lockForUpdate()->findOrFail($ticket->id);
+                if (! $ticket->isDraft()) {
+                    throw new \Exception('Tiket ini sudah disubmit.');
+                }
+
+                $rows = $ticket->draft_invoices;
+
+                // Dashboard & laporan menghitung tiket dari created_at, jadi pakai waktu submit
+                $ticket->created_at = now();
+                $ticket->fill(['status' => 'submitted', 'draft_invoices' => null])->save();
+
+                // Semua file sudah tersimpan di draft, jadi tidak ada upload baru di sini
+                $storedFiles = [];
+                $this->storeInvoicesForTicket($ticket, $rows, new Request(), $storedFiles);
+                $this->createGuestRegistrationForTicket($ticket);
+            });
+        } catch (\Exception $e) {
+            \Log::error('Ticket draft submit error: ' . $e->getMessage());
+
+            return redirect()->route('tickets.edit', $ticket)
+                ->with('error', $e->getMessage());
+        }
+
+        return redirect()->route('tickets.index')
+            ->with('swal_success', 'Tiket berhasil disubmit!');
+    }
+
+    /**
+     * Guard against a tampered hidden field pointing at someone else's file.
+     */
+    private function pastikanFileMilikTiket(array $poInvoices, array $fileTiket): void
+    {
+        foreach ($poInvoices as $row) {
+            foreach (['existing_invoice_file', 'existing_faktur_file'] as $key) {
+                if (!empty($row[$key]) && !in_array($row[$key], $fileTiket, true)) {
+                    throw ValidationException::withMessages(['po_invoices' => 'Referensi file dokumen tidak valid.']);
+                }
+            }
         }
     }
 
@@ -358,6 +522,40 @@ class TicketController extends Controller
     }
 
     /**
+     * Draft boleh belum lengkap; yang sudah diisi tetap dicek formatnya. Aturan lengkap dicek saat submit.
+     */
+    private function draftRules(): array
+    {
+        $fileRule = 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120';
+
+        return [
+            'delivery_date' => 'nullable|date',
+            'delivery_time' => 'nullable|date_format:H:i',
+            'has_po' => 'boolean',
+            'has_invoice' => 'boolean',
+            'has_faktur_pajak' => 'boolean',
+            'has_surat_jalan' => 'boolean',
+            'document_notes' => 'nullable|string',
+            'po_invoices' => 'nullable|array',
+            'po_invoices.*.purchase_order_ids' => 'nullable|array',
+            'po_invoices.*.purchase_order_ids.*' => 'integer',
+            'po_invoices.*.delivery_ids' => 'nullable|array',
+            'po_invoices.*.delivery_ids.*' => 'integer',
+            'po_invoices.*.invoice_number' => 'nullable|string|max:255',
+            'po_invoices.*.invoice_date' => 'nullable|date',
+            'po_invoices.*.invoice_file' => $fileRule,
+            'po_invoices.*.existing_invoice_file' => 'nullable|string',
+            'po_invoices.*.tax_invoice_number' => 'nullable|string|max:255',
+            'po_invoices.*.faktur_pajak_date' => 'nullable|date',
+            'po_invoices.*.faktur_pajak_file' => $fileRule,
+            'po_invoices.*.existing_faktur_file' => 'nullable|string',
+            'po_invoices.*.amount' => 'nullable|numeric|min:0',
+            'po_invoices.*.dpp' => 'nullable|numeric|min:0',
+            'po_invoices.*.pph' => 'nullable|numeric|min:0',
+        ];
+    }
+
+    /**
      * Only allow Tuesday and Thursday for delivery date.
      */
     private function deliveryDateRules(): array
@@ -386,6 +584,10 @@ class TicketController extends Controller
             abort(403);
         }
 
+        if ($ticket->isDraft()) {
+            return redirect()->route('tickets.edit', $ticket);
+        }
+
         $ticket->load(['invoices', 'company', 'user']);
         return view('tickets.show', compact('ticket'));
     }
@@ -395,6 +597,7 @@ class TicketController extends Controller
         if ($ticket->user_id != auth()->id()) {
             abort(403);
         }
+        abort_if($ticket->isDraft(), 404);
 
         $ticket->load(['invoices', 'company', 'user']);
         return view('tickets.print', ['ticket' => $ticket, 'forPdf' => false]);
@@ -405,6 +608,7 @@ class TicketController extends Controller
         if ($ticket->user_id != auth()->id()) {
             abort(403);
         }
+        abort_if($ticket->isDraft(), 404);
 
         $ticket->load(['invoices', 'company', 'user']);
         $pdf = Pdf::loadView('tickets.print', ['ticket' => $ticket, 'forPdf' => true]);
@@ -454,6 +658,17 @@ class TicketController extends Controller
                 ->with('error', 'Tiket yang sudah received tidak bisa diedit.');
         }
 
+        if ($ticket->isDraft()) {
+            if (! $request->boolean('save_draft')) {
+                return $this->submitDraft($request, $ticket);
+            }
+
+            $this->simpanDraft($request, $ticket);
+
+            return redirect()->route('tickets.index')
+                ->with('swal_success', 'Draft tersimpan. Klik Edit di daftar tiket untuk meneruskan pengisian.');
+        }
+
         $data = $request->validate($this->ticketRules(true));
 
         $storedFiles = [];
@@ -464,14 +679,7 @@ class TicketController extends Controller
             ->values()
             ->all();
 
-        // Guard against a tampered hidden field pointing at someone else's file.
-        foreach ($data['po_invoices'] as $row) {
-            foreach (['existing_invoice_file', 'existing_faktur_file'] as $key) {
-                if (!empty($row[$key]) && !in_array($row[$key], $oldFiles, true)) {
-                    return back()->withInput()->with('error', 'Referensi file dokumen tidak valid.');
-                }
-            }
-        }
+        $this->pastikanFileMilikTiket($data['po_invoices'], $oldFiles);
 
         try {
             DB::beginTransaction();
@@ -522,9 +730,9 @@ class TicketController extends Controller
             abort(403);
         }
 
-        if ($ticket->status !== 'submitted') {
+        if (! in_array($ticket->status, [Ticket::STATUS_DRAFT, 'submitted'], true)) {
             return redirect()->route('tickets.index')
-                ->with('error', 'Hanya tiket dengan status submitted yang bisa dihapus.');
+                ->with('error', 'Hanya tiket draft atau submitted yang bisa dihapus.');
         }
 
         try {
@@ -540,6 +748,7 @@ class TicketController extends Controller
             $files = $invoices
                 ->flatMap(fn ($invoice) => [$invoice->invoice_file_path, $invoice->faktur_pajak_file_path])
                 ->filter()
+                ->merge($ticket->fileDraft())
                 ->values()
                 ->all();
 

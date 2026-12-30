@@ -175,26 +175,33 @@
 
                     <!-- Desktop submit bar -->
                     <div class="hidden sm:flex gap-3 justify-end">
-                        <a href="{{ route('tickets.index') }}" class="inline-flex items-center gap-2 bg-gray-200 hover:bg-gray-300 text-gray-700 px-6 py-3 rounded-lg font-semibold transition-colors">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <a href="{{ route('tickets.index') }}" class="inline-flex items-center gap-2 bg-gray-200 hover:bg-gray-300 text-gray-700 px-4 py-2.5 rounded-lg font-semibold text-sm transition-colors">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
                             </svg>
                             Batal
                         </a>
-                        <button type="submit" id="submitBtn" class="inline-flex items-center gap-2 bg-amber-600 hover:bg-amber-700 text-white px-6 py-3 rounded-lg font-semibold shadow-md hover:shadow-lg transition-all">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        {{-- Submit ditulis lebih dulu supaya tombol Enter tetap berarti submit; posisinya diatur lewat order --}}
+                        <button type="submit" id="submitBtn" style="order: 1" class="inline-flex items-center gap-2 bg-amber-600 hover:bg-amber-700 text-white px-4 py-2.5 rounded-lg font-semibold text-sm shadow-md hover:shadow-lg transition-all">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
                             </svg>
                             Submit Tiket
+                        </button>
+                        <button type="submit" name="save_draft" value="1" formnovalidate class="inline-flex items-center gap-2 border border-[#364e4c] text-[#364e4c] bg-white px-4 py-2.5 rounded-lg font-semibold text-sm transition-colors">
+                            Simpan Draft
                         </button>
                     </div>
 
                     <!-- Mobile sticky submit bar -->
                     <div class="sm:hidden fixed bottom-16 inset-x-0 z-30 bg-white border-t border-gray-200 px-4 py-3 flex gap-3 shadow-[0_-4px_16px_rgba(0,0,0,0.08)]">
-                        <a href="{{ route('tickets.index') }}" class="flex-1 inline-flex items-center justify-center gap-2 bg-gray-200 text-gray-700 px-4 py-3 rounded-lg font-semibold text-sm">
+                        <a href="{{ route('tickets.index') }}" class="flex-1 inline-flex items-center justify-center gap-2 bg-gray-200 text-gray-700 px-3 py-2.5 rounded-lg font-semibold text-sm whitespace-nowrap">
                             Batal
                         </a>
-                        <button type="submit" class="flex-[2] inline-flex items-center justify-center gap-2 bg-amber-600 text-white px-4 py-3 rounded-lg font-semibold text-sm shadow-md">
+                        <button type="submit" name="save_draft" value="1" formnovalidate class="flex-1 inline-flex items-center justify-center gap-2 border border-[#364e4c] text-[#364e4c] bg-white px-3 py-2.5 rounded-lg font-semibold text-sm whitespace-nowrap">
+                            Simpan Draft
+                        </button>
+                        <button type="submit" class="flex-[2] inline-flex items-center justify-center gap-2 bg-amber-600 text-white px-3 py-2.5 rounded-lg font-semibold text-sm whitespace-nowrap shadow-md">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
                             </svg>

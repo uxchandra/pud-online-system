@@ -23,6 +23,7 @@ class TicketsExport implements FromCollection, WithHeadings, WithMapping, WithCo
         $this->filters = $filters;
 
         $this->rows = Ticket::with(['company', 'user', 'invoices'])
+            ->sudahDisubmit()
             ->when($filters['status'] ?? null, fn($q, $v) => $q->where('status', $v))
             ->when($filters['company_id'] ?? null, fn($q, $v) => $q->where('company_id', $v))
             ->when($filters['date_from'] ?? null, fn($q, $v) => $q->whereDate('created_at', '>=', $v))

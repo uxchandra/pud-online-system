@@ -11,7 +11,6 @@
         <div class="flex flex-col sm:flex-row gap-2 w-full lg:w-auto">
             <select wire:model.live="status" class="{{ $filterClass }}">
                 <option value="">Semua Status</option>
-                <option value="draft">Draft</option>
                 <option value="submitted">Submitted</option>
                 <option value="received">Received</option>
             </select>
@@ -70,7 +69,6 @@
                         @switch($ticket->status)
                             @case('received') <span class="text-green-700">Received</span> @break
                             @case('submitted') <span class="text-amber-600">Submitted</span> @break
-                            @case('draft') <span class="text-slate-500">Draft</span> @break
                             @default <span class="text-slate-500">{{ ucfirst($ticket->status) }}</span>
                         @endswitch
                     </x-table.td>

@@ -25,7 +25,17 @@
                     ? \Carbon\Carbon::parse($ticket->planned_arrival_time)->format('H:i')
                     : null;
 
-                $existingInvoices = $ticket->invoices->map(function ($invoice) {
+                $urlFile = fn (?string $path) => $path ? \Illuminate\Support\Facades\Storage::disk('public')->url($path) : null;
+
+                // Draft belum punya baris invoice, isinya dari draft_invoices
+                $existingInvoices = $ticket->isDraft()
+                    ? collect($ticket->draft_invoices)->map(fn ($row) => array_merge($row, [
+                        'invoice_file_path' => $row['existing_invoice_file'] ?? null,
+                        'invoice_file_url'  => $urlFile($row['existing_invoice_file'] ?? null),
+                        'faktur_file_path'  => $row['existing_faktur_file'] ?? null,
+                        'faktur_file_url'   => $urlFile($row['existing_faktur_file'] ?? null),
+                    ]))->values()
+                    : $ticket->invoices->map(function ($invoice) use ($urlFile) {
                     return [
                         'purchase_order_ids' => $invoice->purchaseOrders->pluck('id')->values(),
                         'delivery_ids'       => $invoice->deliveries->pluck('id')->values(),
@@ -37,13 +47,9 @@
                         'dpp'                => (int) round($invoice->dpp),
                         'pph'                => (int) round($invoice->pph),
                         'invoice_file_path'  => $invoice->invoice_file_path,
-                        'invoice_file_url'   => $invoice->invoice_file_path
-                            ? \Illuminate\Support\Facades\Storage::disk('public')->url($invoice->invoice_file_path)
-                            : null,
+                        'invoice_file_url'   => $urlFile($invoice->invoice_file_path),
                         'faktur_file_path'   => $invoice->faktur_pajak_file_path,
-                        'faktur_file_url'    => $invoice->faktur_pajak_file_path
-                            ? \Illuminate\Support\Facades\Storage::disk('public')->url($invoice->faktur_pajak_file_path)
-                            : null,
+                        'faktur_file_url'    => $urlFile($invoice->faktur_pajak_file_path),
                     ];
                 })->values();
             @endphp
@@ -61,8 +67,8 @@
                             </svg>
                         </div>
                         <div>
-                            <h3 class="font-bold text-white text-lg leading-tight">Edit Tiket Invoice</h3>
-                            <p class="text-white/70 text-xs sm:text-sm mt-0.5">Tiket <span class="font-semibold">{{ $ticket->ticket_number }}</span> &middot; perbarui data di bawah ini</p>
+                            <h3 class="font-bold text-white text-lg leading-tight">{{ $ticket->isDraft() ? 'Lanjutkan Draft Tiket' : 'Edit Tiket Invoice' }}</h3>
+                            <p class="text-white/70 text-xs sm:text-sm mt-0.5">Tiket <span class="font-semibold">{{ $ticket->ticket_number }}</span> &middot; {{ $ticket->isDraft() ? 'lengkapi data lalu submit' : 'perbarui data di bawah ini' }}</p>
                         </div>
                     </div>
                 </div>
@@ -164,30 +170,41 @@
 
                 <!-- Desktop submit bar -->
                 <div class="hidden sm:flex gap-3 justify-end">
-                    <a href="{{ route('tickets.index') }}" class="inline-flex items-center gap-2 bg-gray-200 hover:bg-gray-300 text-gray-700 px-6 py-3 rounded-lg font-semibold transition-colors">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <a href="{{ route('tickets.index') }}" class="inline-flex items-center gap-2 bg-gray-200 hover:bg-gray-300 text-gray-700 px-4 py-2.5 rounded-lg font-semibold text-sm transition-colors">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
                         </svg>
                         Batal
                     </a>
-                    <button type="submit" id="submitBtn" class="inline-flex items-center gap-2 bg-amber-600 hover:bg-amber-700 text-white px-6 py-3 rounded-lg font-semibold shadow-md hover:shadow-lg transition-all">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    {{-- Submit ditulis lebih dulu supaya tombol Enter tetap berarti submit; posisinya diatur lewat order --}}
+                    <button type="submit" id="submitBtn" style="order: 1" class="inline-flex items-center gap-2 bg-amber-600 hover:bg-amber-700 text-white px-4 py-2.5 rounded-lg font-semibold text-sm shadow-md hover:shadow-lg transition-all">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
                         </svg>
-                        Simpan Perubahan
+                        {{ $ticket->isDraft() ? 'Submit Tiket' : 'Simpan Perubahan' }}
                     </button>
+                    @if($ticket->isDraft())
+                    <button type="submit" name="save_draft" value="1" formnovalidate class="inline-flex items-center gap-2 border border-[#364e4c] text-[#364e4c] bg-white px-4 py-2.5 rounded-lg font-semibold text-sm transition-colors">
+                        Simpan Draft
+                    </button>
+                    @endif
                 </div>
 
                 <!-- Mobile sticky submit bar -->
                 <div class="sm:hidden fixed bottom-16 inset-x-0 z-30 bg-white border-t border-gray-200 px-4 py-3 flex gap-3 shadow-[0_-4px_16px_rgba(0,0,0,0.08)]">
-                    <a href="{{ route('tickets.index') }}" class="flex-1 inline-flex items-center justify-center gap-2 bg-gray-200 text-gray-700 px-4 py-3 rounded-lg font-semibold text-sm">
+                    <a href="{{ route('tickets.index') }}" class="flex-1 inline-flex items-center justify-center gap-2 bg-gray-200 text-gray-700 px-3 py-2.5 rounded-lg font-semibold text-sm whitespace-nowrap">
                         Batal
                     </a>
-                    <button type="submit" class="flex-[2] inline-flex items-center justify-center gap-2 bg-amber-600 text-white px-4 py-3 rounded-lg font-semibold text-sm shadow-md">
+                    @if($ticket->isDraft())
+                    <button type="submit" name="save_draft" value="1" formnovalidate class="flex-1 inline-flex items-center justify-center gap-2 border border-[#364e4c] text-[#364e4c] bg-white px-3 py-2.5 rounded-lg font-semibold text-sm whitespace-nowrap">
+                        Simpan Draft
+                    </button>
+                    @endif
+                    <button type="submit" class="flex-[2] inline-flex items-center justify-center gap-2 bg-amber-600 text-white px-3 py-2.5 rounded-lg font-semibold text-sm whitespace-nowrap shadow-md">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
                         </svg>
-                        Simpan Perubahan
+                        {{ $ticket->isDraft() ? 'Submit Tiket' : 'Simpan Perubahan' }}
                     </button>
                 </div>
             </form>
@@ -327,8 +344,8 @@
                                            class="w-full border-gray-300 rounded-lg shadow-sm text-sm py-2.5 focus:border-[#364e4c] focus:ring focus:ring-[#364e4c] focus:ring-opacity-20">
                                 </div>
                                 <div>
-                                    <label class="block text-xs font-medium text-gray-600 mb-1.5">Upload Invoice ${isPrefill ? '' : '<span class="text-red-500">*</span>'}</label>
-                                    ${fileInputHtml(poIndex, 'invoice_file', isPrefill)}
+                                    <label class="block text-xs font-medium text-gray-600 mb-1.5">Upload Invoice ${data?.invoice_file_path ? '' : '<span class="text-red-500">*</span>'}</label>
+                                    ${fileInputHtml(poIndex, 'invoice_file', !!data?.invoice_file_path)}
                                     <span id="existingInvoiceFile_${poIndex}"></span>
                                 </div>
                             </div>
@@ -354,8 +371,8 @@
                                            class="w-full border-gray-300 rounded-lg shadow-sm text-sm py-2.5 focus:border-[#364e4c] focus:ring focus:ring-[#364e4c] focus:ring-opacity-20">
                                 </div>
                                 <div>
-                                    <label class="block text-xs font-medium text-gray-600 mb-1.5">Upload Faktur Pajak ${isPrefill ? '' : '<span class="text-red-500">*</span>'}</label>
-                                    ${fileInputHtml(poIndex, 'faktur_pajak_file', isPrefill)}
+                                    <label class="block text-xs font-medium text-gray-600 mb-1.5">Upload Faktur Pajak ${data?.faktur_file_path ? '' : '<span class="text-red-500">*</span>'}</label>
+                                    ${fileInputHtml(poIndex, 'faktur_pajak_file', !!data?.faktur_file_path)}
                                     <span id="existingFakturFile_${poIndex}"></span>
                                 </div>
                             </div>
@@ -434,7 +451,7 @@
             ['amount', 'dpp', 'pph'].forEach(field => {
                 const el = document.querySelector(`[name="po_invoices[${poIndex}][${field}]"]`);
                 if (el) {
-                    el.value = String(data[field] ?? 0);
+                    el.value = String(data[field] ?? '');
                     formatRupiahInput(el);
                 }
             });
@@ -444,7 +461,7 @@
 
             if (Array.isArray(data.purchase_order_ids) && data.purchase_order_ids.length) {
                 $(`#poSelect_${poIndex}`).val(data.purchase_order_ids.map(String)).trigger('change');
-                renderSjPanel(poIndex, data.delivery_ids ?? []);
+                renderSjPanel(poIndex, (data.delivery_ids ?? []).map(Number));
             }
 
             document.getElementById(`existingInvoiceFile_${poIndex}`).innerHTML =

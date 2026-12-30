@@ -21,6 +21,9 @@ class AdminDashboardController extends Controller
 
     public function show(Ticket $ticket)
     {
+        // Draft belum dikirim supplier
+        abort_if($ticket->isDraft(), 404);
+
         $ticket->load(['company', 'user', 'invoices.purchaseOrders']);
 
         return view('admin.tickets.show', compact('ticket'));

@@ -67,7 +67,7 @@
                             <div class="grid grid-cols-2 gap-2 mb-3">
                                 <div class="bg-gray-50 rounded-lg p-2.5">
                                     <p class="text-xs text-gray-500">Rencana Kirim</p>
-                                    <p class="text-sm font-medium text-gray-900 mt-0.5">{{ $ticket->planned_delivery_date->format('d/m/Y') }}</p>
+                                    <p class="text-sm font-medium text-gray-900 mt-0.5">{{ $ticket->planned_delivery_date?->format('d/m/Y') ?? '-' }}</p>
                                 </div>
                                 <div class="bg-gray-50 rounded-lg p-2.5">
                                     <p class="text-xs text-gray-500">Invoice</p>
@@ -81,6 +81,7 @@
 
                             <!-- Card Actions -->
                             <div class="flex gap-2">
+                                @unless($ticket->isDraft())
                                 <button @click="selectedTicket = {{ $ticket->id }}"
                                     class="flex-1 py-2 px-3 bg-[#364e4c] text-white text-sm font-medium rounded-lg hover:bg-[#2f4240] transition-colors flex items-center justify-center gap-1.5">
                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -89,6 +90,7 @@
                                     </svg>
                                     Detail
                                 </button>
+                                @endunless
                                 @if($ticket->status !== 'received')
                                 <a href="{{ route('tickets.edit', $ticket) }}"
                                     class="flex-1 py-2 px-3 bg-amber-600 text-white text-sm font-medium rounded-lg hover:bg-amber-700 transition-colors flex items-center justify-center gap-1.5">
@@ -107,7 +109,7 @@
                                     Download
                                 </a>
                                 @endif
-                                @if($ticket->status === 'submitted')
+                                @if($ticket->isDraft() || $ticket->status === 'submitted')
                                 <form action="{{ route('tickets.destroy', $ticket) }}" method="POST" class="flex-1" onsubmit="return confirm('Hapus tiket {{ $ticket->ticket_number }}? Tindakan ini tidak bisa dibatalkan.')">
                                     @csrf
                                     @method('DELETE')
@@ -144,8 +146,12 @@
                                     <x-table.td class="text-center text-slate-500 tabular-nums">{{ $tickets->firstItem() + $loop->index }}</x-table.td>
                                     <x-table.td class="whitespace-nowrap font-medium text-slate-900">{{ $ticket->ticket_number }}</x-table.td>
                                     <x-table.td class="whitespace-nowrap tabular-nums">
-                                        {{ $ticket->planned_delivery_date->format('d/m/Y') }}
-                                        <span class="text-slate-500">· {{ $ticket->planned_delivery_date->translatedFormat('l') }}</span>
+                                        @if($ticket->planned_delivery_date)
+                                            {{ $ticket->planned_delivery_date->format('d/m/Y') }}
+                                            <span class="text-slate-500">· {{ $ticket->planned_delivery_date->translatedFormat('l') }}</span>
+                                        @else
+                                            -
+                                        @endif
                                     </x-table.td>
                                     <x-table.td class="text-center tabular-nums">{{ $ticket->invoice_count }}</x-table.td>
                                     <x-table.td class="text-right tabular-nums whitespace-nowrap">Rp {{ number_format($ticket->total_amount, 0, ',', '.') }}</x-table.td>
@@ -156,7 +162,9 @@
                                     </x-table.td>
                                     <x-table.td class="whitespace-nowrap">
                                         <div class="flex items-center gap-3 font-medium">
-                                            <button type="button" @click="selectedTicket = {{ $ticket->id }}" class="text-[#364e4c] underline underline-offset-2 hover:text-[#2f4240]">Detail</button>
+                                            @unless($ticket->isDraft())
+                                                <button type="button" @click="selectedTicket = {{ $ticket->id }}" class="text-[#364e4c] underline underline-offset-2 hover:text-[#2f4240]">Detail</button>
+                                            @endunless
                                             @if($ticket->status !== 'received')
                                                 <a href="{{ route('tickets.edit', $ticket) }}" class="text-amber-600 underline underline-offset-2 hover:text-amber-700">Edit</a>
                                             @endif
@@ -164,7 +172,7 @@
                                                 <a href="{{ route('tickets.print', $ticket) }}" target="_blank" class="text-emerald-600 underline underline-offset-2 hover:text-emerald-700">Print</a>
                                                 <a href="{{ route('tickets.download', $ticket) }}" class="text-blue-600 underline underline-offset-2 hover:text-blue-700">Download</a>
                                             @endif
-                                            @if($ticket->status === 'submitted')
+                                            @if($ticket->isDraft() || $ticket->status === 'submitted')
                                                 <form action="{{ route('tickets.destroy', $ticket) }}" method="POST" class="inline" onsubmit="return confirm('Hapus tiket {{ $ticket->ticket_number }}? Tindakan ini tidak bisa dibatalkan.')">
                                                     @csrf
                                                     @method('DELETE')
@@ -180,6 +188,7 @@
 
                     <!-- Modals (shared between mobile & desktop) -->
                     @foreach($tickets as $ticket)
+                    @continue($ticket->isDraft())
                     <template x-if="selectedTicket === {{ $ticket->id }}">
                         <div class="fixed inset-0 bg-black bg-opacity-50 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4" @click.self="selectedTicket = null">
                             <div class="bg-white rounded-t-2xl sm:rounded-xl shadow-2xl w-full sm:max-w-5xl max-h-[92vh] overflow-y-auto" @click.stop>

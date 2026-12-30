@@ -11,6 +11,9 @@ class Ticket extends Model
 {
     use HasFactory;
 
+    // Baru dicicil supplier, belum dikirim (isi invoice di draft_invoices)
+    public const STATUS_DRAFT = 'draft';
+
     protected $fillable = [
         'ticket_number',
         'user_id',
@@ -22,6 +25,7 @@ class Ticket extends Model
         'has_surat_jalan',
         'has_po',
         'document_notes',
+        'draft_invoices',
         'status',
         'received_at',
         'received_by',
@@ -34,6 +38,7 @@ class Ticket extends Model
         'has_faktur_pajak' => 'boolean',
         'has_surat_jalan' => 'boolean',
         'has_po' => 'boolean',
+        'draft_invoices' => 'array',
     ];
 
     protected static function boot()
@@ -83,13 +88,45 @@ class Ticket extends Model
         return $this->hasMany(GuestRegistration::class);
     }
 
+    public function isDraft(): bool
+    {
+        return $this->status === self::STATUS_DRAFT;
+    }
+
+    // Tiket yang sudah disubmit supplier; draft hanya terlihat oleh supplier pemiliknya
+    public function scopeSudahDisubmit($query)
+    {
+        return $query->where('status', '!=', self::STATUS_DRAFT);
+    }
+
+    /**
+     * Path file yang sudah diupload di draft ini.
+     */
+    public function fileDraft(): array
+    {
+        return collect($this->draft_invoices)
+            ->flatMap(fn ($row) => [$row['existing_invoice_file'] ?? null, $row['existing_faktur_file'] ?? null])
+            ->filter()
+            ->values()
+            ->all();
+    }
+
     public function getTotalAmountAttribute(): float
     {
+        if ($this->isDraft()) {
+            return (float) collect($this->draft_invoices)
+                ->sum(fn ($row) => (float) ($row['amount'] ?? 0) + (float) ($row['dpp'] ?? 0) - (float) ($row['pph'] ?? 0));
+        }
+
         return $this->invoices->sum('grand_total');
     }
 
     public function getInvoiceCountAttribute(): int
     {
+        if ($this->isDraft()) {
+            return count($this->draft_invoices ?? []);
+        }
+
         return $this->invoices->count();
     }
 }

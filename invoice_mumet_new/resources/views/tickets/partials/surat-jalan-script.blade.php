@@ -61,11 +61,19 @@
 
     document.addEventListener('submit', function (e) {
         if (e.target.id !== 'invoiceForm') return;
+        if (e.submitter?.name === 'save_draft') return; // draft boleh belum lengkap
         const kurang = Array.from(document.querySelectorAll('.po-invoice-card')).flatMap(card => sjKurang(card.id.replace('poInvoice_', '')));
         if (kurang.length) {
             e.preventDefault();
             e.stopImmediatePropagation();
             Swal.fire({ icon: 'warning', title: 'Surat jalan belum dipilih', text: `Pilih SJ yang ditagih untuk PO ${[...new Set(kurang)].join(', ')}.`, confirmButtonColor: '#364e4c' });
         }
+    }, true);
+
+    // Tolak file > 5 MB sebelum dikirim supaya isian form tidak hilang karena ditolak server
+    document.addEventListener('change', function (e) {
+        if (e.target.type !== 'file' || !e.target.name || !(e.target.files[0]?.size > 5 * 1024 * 1024)) return;
+        e.target.value = '';
+        Swal.fire({ icon: 'warning', title: 'File terlalu besar', text: 'Ukuran file maksimal 5 MB.', confirmButtonColor: '#364e4c' });
     }, true);
 </script>
